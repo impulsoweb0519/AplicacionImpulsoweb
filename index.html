@@ -79,6 +79,7 @@ button.small{padding:6px 10px;font-size:12px}
 .who-btn .dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--muted);transition:all .25s}
 .who-btn[aria-checked="true"]{background:linear-gradient(135deg,#0db0b138,#0db0b114);border-color:var(--teal);box-shadow:0 0 0 3px #0db0b122,0 8px 26px #0db0b126;color:#fff}
 .who-btn[aria-checked="true"] .dot{border-color:var(--teal-2);background:var(--teal-2);box-shadow:0 0 10px var(--teal-2)}
+.who-btn[data-user="Invitado admin"]{grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
 .loginbox .cta{width:100%;margin-top:6px;padding:13px;font-size:15px}
 
 /* Bienvenida */
@@ -259,9 +260,9 @@ body.role-normal .ro-note,body.role-admin .ro-note{display:block}
   <div class="who" role="radiogroup" aria-label="¿Quién entra?">
    <button type="button" class="who-btn" role="radio" aria-checked="false" data-user="Brian"><span class="dot"></span>Soy Brian</button>
    <button type="button" class="who-btn" role="radio" aria-checked="false" data-user="Camilo"><span class="dot"></span>Soy Camilo</button>
-    <button type="button" class="who-btn" role="radio" aria-checked="false" data-user="Invitado normal"><span class="dot"></span>Invitado normal</button>
-    <button type="button" class="who-btn" role="radio" aria-checked="false" data-user="Invitado admin"><span class="dot"></span>Invitado admin</button>
+    <button type="button" class="who-btn" role="radio" aria-checked="false" data-user="Invitado admin"><span class="dot"></span>Invitado</button>
   </div>
+  <div class="field" id="mEmailField" hidden><label for="mEmail">Correo</label><input id="mEmail" type="email" maxlength="80" placeholder="tu@correo.com" autocomplete="username" inputmode="email"></div>
   <div class="field" id="gNameField" hidden><label for="gName">Tu nombre</label><input id="gName" maxlength="40" placeholder="¿Cómo te llamas?" autocomplete="name"></div>
    <div class="field" id="passField"><label for="pass">Contraseña</label><div class="pwrap"><input id="pass" type="password" placeholder="Ingresa la contraseña" autocomplete="current-password"><button type="button" class="eye" aria-label="Mostrar contraseña" aria-pressed="false" onclick="togglePass('pass',this)"><svg class="e-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="e-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg></button></div></div>
   <div class="error" id="loginError" role="alert"></div>
@@ -416,12 +417,11 @@ body.role-normal .ro-note,body.role-admin .ro-note{display:block}
 /* Almacenamiento a prueba de visores que lo bloquean */
 var JOBS=['Por iniciar','En diseño','En desarrollo','En revisión','Entregado'];
 (function(){['localStorage','sessionStorage'].forEach(n=>{try{const t=window[n];t.setItem('__t','1');t.removeItem('__t')}catch(e){const m={};Object.defineProperty(window,n,{configurable:true,value:{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]}}});window.__memStore=true}})})();
-const PASSWORD="impulsoweb0519";
 const KEY="impulso_web_finanzas_v1";
 const LOG_KEY="impulso_web_accesos_v1";
 let data=JSON.parse(localStorage.getItem(KEY)||'{"sales":[],"calc":[],"expenses":[]}');
 const $=id=>document.getElementById(id), money=n=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(Number(n)||0);
-const save=()=>{localStorage.setItem(KEY,JSON.stringify(data));render()};
+const save=()=>{if((sessionStorage.getItem('iw_role')||'owner')!=='owner'){render();return}localStorage.setItem(KEY,JSON.stringify(data));window.__iwDirty=(window.__iwDirty|0)+1;if(window.__iwQ)window.__iwQ();render()};
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* Números animados */
@@ -440,7 +440,7 @@ $('pass').addEventListener('input',()=>{$('pass').classList.remove('invalid');$(
 function showApp(user){$('login').style.display='none';$('app').style.display='block';$('whoChip').textContent='Sesión: '+user;render()}
 function login(){
  if(!who){$('loginError').textContent='Elige primero: Soy Brian o Soy Camilo.';return}
- if($('pass').value!==PASSWORD){addLog(who,false);$('pass').classList.add('invalid');$('loginError').textContent='Contraseña incorrecta.';$('pass').focus();return}
+ if(!window.__iwCloudOk){addLog(who,false);$('pass').classList.add('invalid');$('loginError').textContent='Contraseña incorrecta.';$('pass').focus();return}
  addLog(who,true);sessionStorage.setItem('iw_auth','1');sessionStorage.setItem('iw_user',who);
  $('loginBtn').disabled=true;welcome(who)}
 function welcome(user){
@@ -793,20 +793,20 @@ function togglePin(){setPin(document.querySelector('#pPin input').type==='passwo
 try{
 const iwRole=()=>sessionStorage.getItem('iw_role')||'owner';
 function applyRole(r){document.body.classList.toggle('role-normal',r==='normal');document.body.classList.toggle('role-admin',r==='admin');
- $('roNote').textContent=r==='admin'?'Invitado admin: puedes ver más secciones, pero no editar.':'Invitado: vista limitada, solo lectura.';
+ $('roNote').textContent=r==='admin'?'Invitado: puedes ver todo, pero no editar.':'Invitado: vista limitada, solo lectura.';
  if(r!=='owner'){const a=document.querySelector('.tabs .active');if(a&&getComputedStyle(a).display==='none')document.querySelector('[data-tab=dashboard]').click()}}
-document.querySelectorAll('.who-btn').forEach(b=>b.addEventListener('click',()=>{const g=who&&who.startsWith('Invitado');$('gNameField').hidden=!g;$('passField').hidden=who==='Invitado normal';$('gName').classList.remove('invalid');if(g&&!$('gName').value)$('gName').focus()}));
+document.querySelectorAll('.who-btn').forEach(b=>b.addEventListener('click',()=>{const g=who&&who.startsWith('Invitado');$('gNameField').hidden=!g;$('passField').hidden=false;$('gName').classList.remove('invalid');if(g&&!$('gName').value)$('gName').focus()}));
 $('gName').addEventListener('input',()=>{$('gName').classList.remove('invalid');$('loginError').textContent=''});
 $('gName').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 {const _l3=login;login=function(){
  if(who==='Invitado normal'||who==='Invitado admin'){
-  const nm=$('gName').value.trim(),adm=who==='Invitado admin',tag=(adm?'Invitado admin · ':'Invitado · ')+nm;
+  const nm=$('gName').value.trim(),adm=who==='Invitado admin',tag='Invitado · '+nm;
   if(!nm){$('loginError').textContent='Escribe tu nombre para entrar.';$('gName').classList.add('invalid');$('gName').focus();S.err();return}
-  if(adm&&$('pass').value!=='admin0519'){addLog(tag,false);$('pass').classList.add('invalid');$('loginError').textContent='Contraseña incorrecta.';$('pass').focus();S.err();return}
+  if(!window.__iwGuestOk){addLog(tag,false);$('pass').classList.add('invalid');$('loginError').textContent='Contraseña incorrecta.';$('pass').focus();S.err();return}
   addLog(tag,true);sessionStorage.setItem('iw_auth','1');sessionStorage.setItem('iw_user',nm+' (invitado)');sessionStorage.setItem('iw_role',adm?'admin':'normal');
   applyRole(adm?'admin':'normal');$('loginBtn').disabled=true;S.ok();welcome(nm);return}
  _l3();if(sessionStorage.getItem('iw_auth')==='1'){sessionStorage.setItem('iw_role','owner');applyRole('owner')}}}
-{const _s=showApp;showApp=function(u){_s(u);const r=iwRole();$('whoChip').textContent=r==='owner'?'Sesión: '+u:(r==='admin'?'Admin invitado: ':'Invitado: ')+u.replace(' (invitado)','')}}
+{const _s=showApp;showApp=function(u){_s(u);const r=iwRole();$('whoChip').textContent=r==='owner'?'Sesión: '+u:'Invitado: '+u.replace(' (invitado)','')}}
 {const _lo=logout;logout=function(){_lo();sessionStorage.removeItem('iw_role');applyRole('owner');$('gName').value='';$('gNameField').hidden=true;$('passField').hidden=false}}
 /* Solo lectura para invitados */
 ['addSale','editSale','saveSale','addExpense','addCalc','addClient','setStage','deleteItem','deleteMyExpense','addMyExpense'].forEach(n=>{const o=window[n];window[n]=function(){if(iwRole()!=='owner'){toast('Vista de solo lectura');S.err();return}return o.apply(this,arguments)}});
@@ -820,4 +820,137 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('in
 window.addEventListener('appinstalled',()=>{$('installBtn').hidden=true;dip=null;toast('App instalada')});
 function installApp(){if(!dip)return;dip.prompt();dip.userChoice.finally(()=>{dip=null;$('installBtn').hidden=true})}
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-</script></body></html>
+</script>
+<script>
+/* ===== Nube compartida (Supabase): inicio de sesión real y datos sincronizados entre los socios ===== */
+try{
+const SB_URL='https://ypsnciuhlwmqluigoygu.supabase.co',SB_KEY='sb_publishable_OnuoRzWm7IG5azRxZRYT3A_UZqlNvzA';
+const EMAILS={Camilo:'impulsoweb0519@gmail.com',Brian:'impulsoweb0519@gmail.com'};
+const SKEY='iw_sb_session',BKEY='iw_sb_base',J=JSON.stringify,isArr=Array.isArray;
+const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+let sess=jget(SKEY,null),busy=false,again=false,timer=null,poll=null,chipT=null;
+const H=t=>t?{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'}:{apikey:SB_KEY,'Content-Type':'application/json'};
+async function authCall(path,body){const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:H(),body:J(body)});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error_description||j.msg||j.message||('HTTP '+r.status));e.status=r.status;throw e}return j}
+function keep(j){sess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+(j.expires_in||3600)*1000-60000,user_id:(j.user&&j.user.id)||(sess&&sess.user_id),nombre:(sess&&sess.nombre)||''};localStorage.setItem(SKEY,J(sess))}
+function dropSession(){sess=null;localStorage.removeItem(SKEY)}
+async function token(){if(!sess)throw new Error('NOSESSION');if(Date.now()<sess.expires_at)return sess.access_token;try{keep(await authCall('token?grant_type=refresh_token',{refresh_token:sess.refresh_token}))}catch(e){if(e.status===400||e.status===401||e.status===403){dropSession();throw new Error('NOSESSION')}throw e}return sess.access_token}
+async function rest(path,opt){const t=await token();const o=opt||{};const r=await fetch(SB_URL+'/rest/v1/'+path,{method:o.method||'GET',body:o.body,headers:Object.assign(H(t),o.headers||{})});const j=await r.json().catch(()=>null);if(!r.ok){const e=new Error((j&&(j.message||j.error))||('HTTP '+r.status));e.status=r.status;throw e}return j}
+async function signIn(user,email,pass){
+ const j=await authCall('token?grant_type=password',{email,password:pass});sess=null;keep(j);
+ const m=await rest('fin_miembros?select=nombre&user_id=eq.'+sess.user_id);
+ if(!m||!m.length){dropSession();throw new Error('NOAUTH')}
+ sess.nombre=m[0].nombre;localStorage.setItem(SKEY,J(sess))}
+
+/* Mezcla en 3 vías por id: lo nuevo de cualquiera se conserva, lo editado/borrado por uno se respeta */
+const kf=x=>x&&x.id!=null?x.id:'j'+J(x);
+function mArr(b,l,r,asc){
+ const mb=new Map(b.map(x=>[kf(x),x])),ml=new Map(l.map(x=>[kf(x),x])),mr=new Map(r.map(x=>[kf(x),x])),out=new Map();
+ for(const [id,li] of ml){const bi=mb.get(id);
+  if(mr.has(id)){out.set(id,(bi!==undefined&&J(li)===J(bi))?mr.get(id):li)}
+  else if(bi===undefined||J(li)!==J(bi))out.set(id,li)}
+ for(const [id,ri] of mr){if(ml.has(id))continue;const bi=mb.get(id);if(bi===undefined||J(ri)!==J(bi))out.set(id,ri)}
+ const res=[...out.values()];
+ if(res.length>1&&res.every(x=>typeof x.id==='number'))res.sort((a,c)=>asc?a.id-c.id:c.id-a.id);
+ return res}
+function mData(b,l,r){b=b||{};l=l||{};r=r||{};const out={};
+ for(const k of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(r)])){
+  if(isArr(l[k])||isArr(r[k]))out[k]=mArr(isArr(b[k])?b[k]:[],isArr(l[k])?l[k]:[],isArr(r[k])?r[k]:[],k==='calc');
+  else{const v=J(l[k])===J(b[k])?r[k]:l[k];if(v!==undefined)out[k]=v}}
+ return out}
+window.__iwMerge=mData;
+
+function chip(state,msg){let c=document.getElementById('syncChip');
+ if(!c){c=document.createElement('div');c.id='syncChip';c.style.cssText='position:fixed;left:10px;bottom:10px;z-index:60;font:600 11px system-ui,sans-serif;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.14);pointer-events:none;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(c)}
+ const on=sessionStorage.getItem('iw_auth')==='1';
+ c.style.display=on?'block':'none';
+ const t=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+ const map={sync:['#9aa5ab','☁ Sincronizando…'],ok:['#00D5E8','☁ Sincronizado '+t],off:['#f5b942','⚠ Sin conexión: se enviará al volver'],auth:['#ff6b6b','⚠ Vuelve a iniciar sesión para sincronizar'],ro:['#9aa5ab','👁 Solo lectura · '+t],err:['#f5b942','⚠ No se pudo sincronizar: '+(msg||'')]};
+ const m=map[state]||map.ok;c.style.color=m[0];c.textContent=m[1]}
+const isOwner=()=>sessionStorage.getItem('iw_auth')==='1'&&(sessionStorage.getItem('iw_role')||'owner')==='owner';
+function apply(merged){for(const k of ['sales','calc','expenses','clients'])if(!isArr(merged[k]))merged[k]=[];
+ if(J(merged)!==J(data)){data=merged;localStorage.setItem(KEY,J(data));render()}}
+async function sync(){
+ if(!isOwner())return;if(!sess){chip('auth');return}
+ if(busy){again=true;return}
+ busy=true;chip('sync');
+ try{
+  for(let i=0;i<5;i++){
+   const d0=window.__iwDirty|0;
+   const rows=await rest('fin_datos?select=data,version&id=eq.1');
+   const rem=(rows&&rows[0])||{data:{},version:0};
+   const merged=mData(jget(BKEY,{}),JSON.parse(J(data)),rem.data||{});
+   if(J(merged)!==J(rem.data||{})){
+    const up=await rest('fin_datos?id=eq.1&version=eq.'+rem.version,{method:'PATCH',headers:{Prefer:'return=representation'},body:J({data:merged,version:rem.version+1,updated_at:new Date().toISOString(),updated_by:sess.user_id})});
+    if(!up||!up.length)continue}
+   if((window.__iwDirty|0)===d0){apply(merged);localStorage.setItem(BKEY,J(merged))}else again=true;
+   chip('ok');break}
+ }catch(e){
+  if(e.message==='NOSESSION')chip('auth');
+  else if(e instanceof TypeError||/fetch|network/i.test(e.message))chip('off');
+  else chip('err',e.message)}
+ finally{busy=false;if(again){again=false;clearTimeout(timer);timer=setTimeout(sync,400)}}}
+window.__iwQ=()=>{if(!isOwner()||!sess)return;clearTimeout(timer);timer=setTimeout(sync,700)};
+function startSync(){sync();if(!poll)poll=setInterval(()=>{if(document.visibilityState==='visible')sync()},15000)}
+const refresh=()=>{sync();guestPoll()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+window.addEventListener('online',refresh);window.addEventListener('focus',refresh);
+
+/* Invitados: solo lectura, con contraseña verificada en el servidor */
+const GKEY='iw_gk';let gpoll=null;
+const isGuest=w=>w==='Invitado normal'||w==='Invitado admin';
+const guestRole=()=>{const r=sessionStorage.getItem('iw_role');return r==='normal'||r==='admin'?r:null};
+async function guestFetch(rol,clave){
+ const r=await fetch(SB_URL+'/rest/v1/rpc/fin_leer_invitado',{method:'POST',headers:H(),body:J({p_rol:rol,p_clave:clave})});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok)throw new Error((j&&(j.message||j.error))||('HTTP '+r.status));
+ if(!j||!j.ok)throw new Error(j&&j.error==='bloqueado'?'BLOQUEADO':'BADKEY');
+ return j.data||{}}
+function guestApply(d){d=d||{};for(const k of ['sales','calc','expenses','clients'])if(!isArr(d[k]))d[k]=[];if(J(d)!==J(data)){data=d;render()}}
+async function guestPoll(){const g=guestRole();if(!g)return;let k=null;try{k=JSON.parse(sessionStorage.getItem(GKEY))}catch(e){}
+ if(!k)return;try{guestApply(await guestFetch(k.rol,k.pw));chip('ro')}catch(e){if(e instanceof TypeError||/fetch|network/i.test(e.message))chip('off');else chip('err',e.message==='BADKEY'?'la contraseña cambió':e.message)}}
+function startGuest(){if(!gpoll)gpoll=setInterval(()=>{if(document.visibilityState==='visible')guestPoll()},15000);chip('ro')}
+
+/* Login de los socios */
+const isMember=w=>w==='Brian'||w==='Camilo';
+function showEmail(){const f=document.getElementById('mEmailField');if(!f)return;const m=isMember(who);f.hidden=!m;if(m){const e=document.getElementById('mEmail');if(!e.value)e.value=EMAILS[who]||localStorage.getItem('iw_email_'+who)||''}}
+document.querySelectorAll('.who-btn').forEach(b=>b.addEventListener('click',()=>{document.getElementById('mEmail').value='';showEmail()}));
+document.getElementById('mEmail').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+document.getElementById('mEmail').addEventListener('input',()=>{document.getElementById('mEmail').classList.remove('invalid');$('loginError').textContent=''});
+const _prev=login;
+login=async function(){
+ if(isGuest(who)){
+  const nm=($('gName').value||'').trim(),pw=$('pass').value,rol=who==='Invitado admin'?'admin':'normal';
+  const bad=m=>{$('loginError').textContent=m;$('pass').classList.add('invalid');if(typeof S!=='undefined')S.err()};
+  if(!nm){$('loginError').textContent='Escribe tu nombre para entrar.';$('gName').classList.add('invalid');$('gName').focus();if(typeof S!=='undefined')S.err();return}
+  if(!pw){bad('Escribe la contraseña.');$('pass').focus();return}
+  $('loginBtn').disabled=true;$('loginError').textContent='';
+  try{const d=await guestFetch(rol,pw);sessionStorage.setItem(GKEY,J({rol,pw}));$('pass').classList.remove('invalid');
+   window.__iwGuestOk=true;try{_prev()}finally{window.__iwGuestOk=false}
+   guestApply(d);startGuest()}
+  catch(e){const m=e.message||'';addLog('Invitado · '+nm,false);
+   if(m==='BADKEY')bad('Contraseña incorrecta.');
+   else if(m==='BLOQUEADO')bad('Demasiados intentos. Espera unos minutos.');
+   else if(e instanceof TypeError||/fetch|network/i.test(m))bad('Sin conexión. Para entrar se necesita internet.');
+   else bad('No se pudo entrar: '+m)}
+  finally{if(sessionStorage.getItem('iw_auth')!=='1')$('loginBtn').disabled=false}
+  return}
+ if(!isMember(who))return _prev();
+ const fail=m=>{$('loginError').textContent=m;$('pass').classList.add('invalid');if(typeof S!=='undefined')S.err()};
+ const email=($('mEmail').value||'').trim().toLowerCase(),pw=$('pass').value;
+ if(!email){$('loginError').textContent='Escribe tu correo.';$('mEmail').classList.add('invalid');$('mEmail').focus();if(typeof S!=='undefined')S.err();return}
+ if(!pw){fail('Escribe la contraseña.');$('pass').focus();return}
+ $('loginBtn').disabled=true;$('loginError').textContent='';
+ try{await signIn(who,email,pw);localStorage.setItem('iw_email_'+who,email);
+  $('pass').classList.remove('invalid');window.__iwCloudOk=true;try{_prev()}finally{window.__iwCloudOk=false}
+  startSync()}
+ catch(e){const m=e.message||'';addLog(who,false);
+  if(m==='NOAUTH')fail('Esta cuenta no tiene acceso al panel.');
+   else if(e.status===400||e.status===401||/invalid/i.test(m))fail('Correo o contraseña incorrectos.');
+  else if(e instanceof TypeError||/fetch|network/i.test(m))fail('Sin conexión. Para entrar se necesita internet.');
+  else fail('No se pudo iniciar sesión: '+m)}
+ finally{if(sessionStorage.getItem('iw_auth')!=='1')$('loginBtn').disabled=false}}
+const _lo=logout;logout=function(){const wasGuest=!!guestRole(),wasOwner=(sessionStorage.getItem('iw_role')||'owner')==='owner';_lo();sessionStorage.removeItem(GKEY);clearInterval(gpoll);gpoll=null;if(wasOwner){dropSession();clearInterval(poll);poll=null;clearTimeout(timer)}const f=document.getElementById('mEmailField');if(f)f.hidden=true;chip('ok');if(wasGuest)location.reload()};
+if(isOwner()){if(sess)startSync();else chip('auth')}else if(guestRole()&&sessionStorage.getItem('iw_auth')==='1'){startGuest();guestPoll()}
+}catch(e){console.error('nube',e)}
+</script>
+</body></html>
