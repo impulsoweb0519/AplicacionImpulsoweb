@@ -29,6 +29,15 @@ jobs:
       - name: Iconos y pantalla de carga
         continue-on-error: true
         run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#030506' --iconBackgroundColorDark '#030506' --splashBackgroundColor '#030506' --splashBackgroundColorDark '#030506'
+      - name: Corregir fondo del ícono
+        shell: bash
+        run: |
+          RES=android/app/src/main/res
+          mkdir -p $RES/values
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#030506</color>\n</resources>\n' > $RES/values/ic_launcher_background.xml
+          if [ -d $RES/mipmap-anydpi-v26 ]; then
+            for f in $RES/mipmap-anydpi-v26/*.xml; do sed -i 's#@mipmap/ic_launcher_background#@color/ic_launcher_background#g' "$f"; done
+          fi
       - run: npx cap sync android
       - name: Compilar APK
         working-directory: android
