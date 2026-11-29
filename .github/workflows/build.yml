@@ -3,11 +3,23 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+
 jobs:
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Acomodar archivos en carpetas
+        shell: bash
+        run: |
+          set -e
+          mkdir -p www/icons assets electron
+          for f in index.html manifest.webmanifest sw.js; do [ -f "$f" ] && mv "$f" www/; done || true
+          for f in apple-touch-icon.png icon-192.png icon-512.png maskable-512.png; do [ -f "$f" ] && mv "$f" www/icons/; done || true
+          for f in icon-foreground.png icon-only.png splash.png splash-dark.png; do [ -f "$f" ] && mv "$f" assets/; done || true
+          [ -f main.js ] && mv main.js electron/ || true
+          test -f www/index.html && test -f package.json && test -f electron/main.js && test -f assets/icon-only.png && test -f www/icons/icon-512.png
+          find . -path ./node_modules -prune -o -path ./.git -prune -o -type f -print | sort
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
@@ -25,10 +37,21 @@ jobs:
         with:
           name: Impulso-Web-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Acomodar archivos en carpetas
+        shell: bash
+        run: |
+          set -e
+          mkdir -p www/icons assets electron
+          for f in index.html manifest.webmanifest sw.js; do [ -f "$f" ] && mv "$f" www/; done || true
+          for f in apple-touch-icon.png icon-192.png icon-512.png maskable-512.png; do [ -f "$f" ] && mv "$f" www/icons/; done || true
+          for f in icon-foreground.png icon-only.png splash.png splash-dark.png; do [ -f "$f" ] && mv "$f" assets/; done || true
+          [ -f main.js ] && mv main.js electron/ || true
+          test -f www/index.html && test -f package.json && test -f electron/main.js && test -f www/icons/icon-512.png
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install
