@@ -1,0 +1,30 @@
+{
+  "name": "impulso-web-finanzas",
+  "version": "3.3.0",
+  "description": "Panel financiero de Impulso Web",
+  "author": "Impulso Web",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "electron": "^31.3.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.impulsoweb.finanzas",
+    "productName": "Impulso Web",
+    "directories": { "output": "dist" },
+    "files": ["electron/**", "www/**", "package.json"],
+    "win": { "target": ["nsis", "portable"], "icon": "www/icons/icon-512.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "artifactName": "Impulso-Web-Instalador-${version}.${ext}" },
+    "portable": { "artifactName": "Impulso-Web-Portable-${version}.${ext}" }
+  }
+}

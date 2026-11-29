@@ -1,0 +1,7 @@
+{
+  "appId": "com.impulsoweb.finanzas",
+  "appName": "Impulso Web",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "backgroundColor": "#030506"
+}
