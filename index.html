@@ -953,4 +953,190 @@ const _lo=logout;logout=function(){const wasGuest=!!guestRole(),wasOwner=(sessio
 if(isOwner()){if(sess)startSync();else chip('auth')}else if(guestRole()&&sessionStorage.getItem('iw_auth')==='1'){startGuest();guestPoll()}
 }catch(e){console.error('nube',e)}
 </script>
+<script>
+/* ===== MEJORAS v3.4: cambios, avisos, refresco, accesos compartidos, música y rendimiento ===== */
+(function(){
+try{
+const J=JSON.stringify,$q=s=>document.querySelector(s);
+const SB_URL='https://ypsnciuhlwmqluigoygu.supabase.co',SB_KEY='sb_publishable_OnuoRzWm7IG5azRxZRYT3A_UZqlNvzA';
+const BASE_TITLE=document.title;
+
+/* ---------- 1) RENDIMIENTO ---------- */
+/* money() creaba un formateador nuevo en cada llamada: ahora se reutiliza */
+(function(){const NF=Intl.NumberFormat,cache=new Map();
+ function F(l,o){const k=l+'|'+J(o||{});let f=cache.get(k);if(!f){f=new NF(l,o);cache.set(k,f)}return f}
+ F.prototype=NF.prototype;F.supportedLocalesOf=NF.supportedLocalesOf.bind(NF);Intl.NumberFormat=F})();
+
+const st=document.createElement('style');
+st.textContent=`
+.aurora i{filter:none!important;will-change:auto!important}
+.glass,.card,.panel,.top,.tabs{backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important;box-shadow:0 6px 22px #0006,inset 0 1px 0 #ffffff1f!important}
+.modal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#000000cc!important}
+.spark{display:none!important}
+body.role-normal [data-tab="changes"]{display:none!important}
+.badge{display:inline-block;min-width:18px;padding:1px 6px;margin-left:6px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;font-weight:700;line-height:16px;text-align:center}
+.chbanner{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#0db0b126;border:1px solid var(--teal);display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:600;color:#fff}
+.chbanner span{flex:1;min-width:160px}
+#refreshBtn.spin svg{animation:iwspin .8s linear infinite}
+@keyframes iwspin{to{transform:rotate(360deg)}}
+`;
+document.head.appendChild(st);
+
+/* ---------- 2) MÚSICA (más suave, sin saturación) ---------- */
+bgmInit=function(){
+ if(bgm.ctx)return;
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ const ctx=bgm.ctx=new AC(),master=bgm.master=ctx.createGain(),lp=ctx.createBiquadFilter(),comp=ctx.createDynamicsCompressor();
+ master.gain.value=0;lp.type='lowpass';lp.frequency.value=3200;lp.Q.value=.4;
+ comp.threshold.value=-18;comp.knee.value=24;comp.ratio.value=2.5;comp.attack.value=.08;comp.release.value=.6;
+ master.connect(lp);lp.connect(comp);comp.connect(ctx.destination);
+ const inp=bgm.inp=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain(),rev=ctx.createConvolver();
+ dry.gain.value=.8;wet.gain.value=.28;
+ const len=Math.floor(ctx.sampleRate*2.6),ir=ctx.createBuffer(2,len,ctx.sampleRate);
+ for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let p=0;for(let i=0;i<len;i++){p=p*.7+(Math.random()*2-1)*.3;d[i]=p*Math.pow(1-i/len,3)}}
+ rev.buffer=ir;inp.connect(dry);dry.connect(master);inp.connect(rev);rev.connect(wet);wet.connect(master);
+ const mel=bgm.mel=ctx.createGain(),dl=ctx.createDelay(1),fb=ctx.createGain(),dlp=ctx.createBiquadFilter();
+ dl.delayTime.value=.45;fb.gain.value=.22;dlp.type='lowpass';dlp.frequency.value=1800;
+ mel.connect(inp);mel.connect(dl);dl.connect(dlp);dlp.connect(fb);fb.connect(dl);dlp.connect(inp)};
+bgmChord=function(notes,t){
+ const ctx=bgm.ctx;
+ notes.forEach(m=>{const v=m<48?.08:.035;
+  [-4,4].forEach(cents=>{const o=ctx.createOscillator(),g=ctx.createGain();
+   o.type='sine';o.frequency.value=mFreq(m);o.detune.value=cents;
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+3.5);g.gain.setValueAtTime(v,t+CHORD_LEN-.5);g.gain.linearRampToValueAtTime(0,t+CHORD_LEN+3.5);
+   o.connect(g);g.connect(bgm.inp);o.start(t);o.stop(t+CHORD_LEN+3.7)})})};
+bgmNote=function(m,t){
+ const ctx=bgm.ctx,g=ctx.createGain(),o=ctx.createOscillator();
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.04,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+4.2);
+ o.type='sine';o.frequency.value=mFreq(m);o.connect(g);o.start(t);o.stop(t+4.4);g.connect(bgm.mel)};
+/* Efectos: ya no bajan el volumen de la música ni suenan al pasar el cursor o escribir */
+tone=function(f,t,d,type,v,to){
+ if(!sfx.on||d<.05)return;
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ const c=sfx.ctx||(sfx.ctx=new AC());if(c.state==='suspended')c.resume();
+ const o=c.createOscillator(),g=c.createGain(),n=c.currentTime+t;
+ v=Math.min(v||.07,.06)*((bgm.on&&!bgm.muted)?1.5:1);
+ o.type=(type==='sawtooth'||type==='square')?'triangle':(type||'sine');
+ o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);
+ g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+d);
+ o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+d+.03)};
+
+/* ---------- 3) CAMBIOS (quién hizo qué) ---------- */
+data.changes=data.changes||[];
+const COL={sales:'venta',calc:'cálculo',expenses:'gasto',clients:'cliente'};
+const lab=(k,x)=>k==='sales'?`${x.client} · ${money(x.total)}`:k==='calc'?money(x.value):k==='expenses'?`${x.name} · ${money(x.value)}`:x.name;
+const sig=(k,x)=>k==='sales'?J([x.client,x.plan,x.total,x.p1,x.p2,x.split,x.job||JOBS[0],x.note||'']):J(x);
+function take(){const o={};for(const k in COL)o[k]=new Map((data[k]||[]).map(x=>[x.id,{s:sig(k,x),l:lab(k,x),c:Object.assign({},x)}]));return o}
+function detail(k,o,x){const p=[];
+ if(k==='sales'){if(o.p1!==x.p1||o.p2!==x.p2)p.push('abonos '+money(o.p1+o.p2)+' → '+money(x.p1+x.p2));if((o.job||JOBS[0])!==(x.job||JOBS[0]))p.push('trabajo: '+(x.job||JOBS[0]));if((o.note||'')!==(x.note||''))p.push('notas')}
+ if(k==='clients'&&o.stage!==x.stage)p.push('etapa: '+x.stage);
+ return p.length?' ('+p.join(', ')+')':''}
+let snap=take(),lastDirty=window.__iwDirty|0,chMax=0,seen=null,lastUser='';
+function diff(){
+ const u=me();if(!u)return;
+ data.changes=data.changes||[];const add=[];
+ for(const k in COL){
+  const old=snap[k],cur=new Map((data[k]||[]).map(x=>[x.id,x]));
+  cur.forEach((x,id)=>{const o=old.get(id);
+   if(!o)add.push(['agregó',COL[k]+': '+lab(k,x)]);
+   else if(o.s!==sig(k,x)&&Date.now()-id>4000)add.push(['editó',COL[k]+': '+lab(k,x)+detail(k,o.c,x)])});
+  old.forEach((o,id)=>{if(!cur.has(id))add.push(['eliminó',COL[k]+': '+o.l])})}
+ add.forEach((a,i)=>data.changes.unshift({id:Date.now()*1000+i*7+Math.floor(Math.random()*7),at:new Date().toISOString(),user:u,action:a[0],detail:a[1]}));
+ if(data.changes.length>400)data.changes.length=400;
+ if(add.length)localStorage.setItem(KEY,J(data));
+ snap=take()}
+const _q=window.__iwQ;
+window.__iwQ=function(){try{diff()}catch(e){console.error(e)}lastDirty=window.__iwDirty|0;return _q&&_q.apply(this,arguments)};
+
+/* ---------- 4) AVISO "ha hecho un cambio" ---------- */
+const ch=()=>data.changes||[];
+const maxId=()=>{let m=0;ch().forEach(c=>{if(c.id>m)m=c.id});return m};
+const SEEN=()=>'iw_seen_ch_'+me();
+const getSeen=()=>{const v=localStorage.getItem(SEEN());return v===null?null:+v};
+const setSeen=v=>{localStorage.setItem(SEEN(),String(v));seen=v};
+const unread=()=>ch().filter(c=>c.id>(seen||0)&&c.user!==me());
+function nameTxt(l){const n=[...new Set(l.map(c=>c.user))];return n.join(' y ')+(n.length>1?' han':' ha')+' hecho '+(l.length>1?l.length+' cambios':'un cambio')}
+function sysNotify(t){try{if(window.Notification&&Notification.permission==='granted'&&document.hidden)new Notification('Impulso Web',{body:t,icon:'icons/icon-192.png'})}catch(e){}}
+function announce(fresh){const t=nameTxt(fresh);toast('🔔 '+t);S.ok();sysNotify(t)}
+function updateUI(){
+ if($q('#changes.active')&&maxId()>(seen||0))setSeen(maxId());
+ const un=unread(),b=$q('#chBadge'),bn=$q('#chBanner');
+ if(b){b.hidden=!un.length;b.textContent=un.length}
+ if(bn){bn.hidden=!un.length;if(un.length)$q('#chBannerTxt').textContent=nameTxt(un)}
+ document.title=(un.length?'('+un.length+') ':'')+BASE_TITLE}
+function renderChanges(){
+ const body=$q('#chRows');if(!body)return;const l=ch();
+ $q('#chCount').textContent=l.length+(l.length===1?' cambio':' cambios');
+ body.innerHTML=l.slice(0,200).map(c=>`<tr><td>${new Date(c.at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'})}</td><td><b>${esc(c.user)}</b></td><td><span class="status ${c.action==='eliminó'?'fail':c.action==='agregó'?'paid':'partial'}">${esc(c.action)}</span></td><td style="white-space:normal">${esc(c.detail)}</td></tr>`).join('')||'<tr><td colspan="4">Todavía no hay cambios registrados. Desde ahora se anota cada cambio.</td></tr>'}
+let accFor='';
+function after(){
+ const u=me();
+ if((window.__iwDirty|0)===lastDirty)snap=take();   /* datos cambiados desde la nube, no por mí */
+ if(!u){const bn=$q('#chBanner');if(bn)bn.hidden=true;document.title=BASE_TITLE;lastUser='';return}
+ const mx=maxId();
+ if(u!==lastUser){lastUser=u;seen=getSeen();chMax=mx;if(seen===null&&mx>0)setSeen(mx)}
+ else if(seen===null&&mx>0){setSeen(mx);chMax=mx}
+ else if(mx>chMax){const fresh=ch().filter(c=>c.id>chMax&&c.user!==u);chMax=mx;if(fresh.length)announce(fresh)}
+ if(u!==accFor&&sessionStorage.getItem('iw_auth')==='1'){accFor=u;setTimeout(loadAccess,2500)}
+ updateUI();renderChanges()}
+const _render=render;
+render=function(){_render();try{after()}catch(e){console.error(e)}};
+
+/* ---------- 5) INTERFAZ NUEVA: pestaña, banner, botón de refresco ---------- */
+const tab=document.createElement('button');
+tab.setAttribute('data-tab','changes');tab.innerHTML='Cambios<span class="badge" id="chBadge" hidden>0</span>';
+$q('[data-tab="access"]').after(tab);
+const sec=document.createElement('section');sec.id='changes';sec.className='view';
+sec.innerHTML=`<div class="heading"><div><h2>Cambios</h2><div class="muted">Quién hizo qué en ventas, gastos, clientes y cálculos. Lo ven Brian y Camilo.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="pill" id="chCount"></span><button class="secondary small" id="chNotif" type="button">Activar avisos del sistema</button></div></div><div class="panel"><div class="tablewrap"><table style="min-width:520px"><thead><tr><th>Fecha y hora</th><th>Persona</th><th>Acción</th><th>Detalle</th></tr></thead><tbody id="chRows"></tbody></table></div></div>`;
+$q('#access').after(sec);
+tab.addEventListener('click',()=>{
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===tab));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='changes'));
+ if(pUnlocked)lockPersonal();setSeen(maxId());updateUI();renderChanges()});
+const nb=$q('#chNotif');
+if(!window.Notification)nb.hidden=true;
+else nb.addEventListener('click',()=>Notification.requestPermission().then(p=>toast(p==='granted'?'Avisos del sistema activados':'Avisos no permitidos por el navegador')));
+const bn=document.createElement('div');bn.id='chBanner';bn.className='chbanner';bn.hidden=true;
+bn.innerHTML='<span id="chBannerTxt"></span><button class="small" type="button" id="chSee">Ver cambios</button><button class="secondary small" type="button" id="chClose" aria-label="Cerrar">×</button>';
+$q('#roNote').before(bn);
+$q('#chSee').addEventListener('click',()=>tab.click());
+$q('#chClose').addEventListener('click',()=>{setSeen(maxId());updateUI()});
+
+const rb=document.createElement('button');rb.type='button';rb.className='secondary small';rb.id='refreshBtn';rb.setAttribute('aria-label','Actualizar datos');
+rb.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg><span class="xl-txt">Actualizar</span>';
+$q('.topright').insertBefore(rb,$q('#whoChip'));
+rb.addEventListener('click',()=>{
+ rb.classList.add('spin');window.dispatchEvent(new Event('online'));loadAccess();
+ setTimeout(()=>{rb.classList.remove('spin');const c=document.getElementById('syncChip');toast(c&&/Sincronizado|lectura/.test(c.textContent)?'Datos actualizados':(c?c.textContent:'Actualizado'))},1600)});
+
+/* ---------- 6) ACCESOS COMPARTIDOS ---------- */
+let cloudAcc=null,accErr='',rpcOk=true;
+const _al=addLog;
+addLog=function(u,ok){_al(u,ok);
+ try{if(!rpcOk)return;
+  fetch(SB_URL+'/rest/v1/rpc/fin_registrar_acceso',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},keepalive:true,
+   body:J({p_persona:String(u).slice(0,60),p_rol:(u==='Brian'||u==='Camilo')?'socio':'invitado',p_ok:!!ok})})
+  .then(r=>{if(r.status===404)rpcOk=false;else if(r.ok)setTimeout(loadAccess,800)}).catch(()=>{})}catch(e){}};
+async function loadAccess(){
+ try{const s=JSON.parse(localStorage.getItem('iw_sb_session')||'null');
+  if(!s||!s.access_token||Date.now()>s.expires_at)return;
+  const r=await fetch(SB_URL+'/rest/v1/fin_accesos?select=at,persona,rol,ok&order=at.desc&limit=200',{headers:{apikey:SB_KEY,Authorization:'Bearer '+s.access_token}});
+  if(!r.ok){accErr=r.status===404?'falta':'err';cloudAcc=null}else{cloudAcc=await r.json();accErr=''}
+ }catch(e){}
+ renderAccess()}
+renderAccess=function(){
+ const el=$q('#accessRows');if(!el)return;
+ const rows=cloudAcc?cloudAcc.map(a=>({at:a.at,user:a.persona,ok:a.ok})):getLog();
+ el.innerHTML=rows.map(a=>`<tr><td>${new Date(a.at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'})}</td><td><b>${esc(a.user)}</b></td><td><span class="status ${a.ok?'paid':'fail'}">${a.ok?'Ingresó':'Contraseña incorrecta'}</span></td></tr>`).join('')||'<tr><td colspan="3">Todavía no hay accesos registrados.</td></tr>';
+ const h=$q('#access .heading .muted');
+ if(h)h.textContent=cloudAcc?'Quién entró a la app y cuándo: Brian, Camilo e invitados (compartido).':'Quién entró a la página y cuándo (guardado en este navegador).';
+ let n=$q('#accNote');if(!n){n=document.createElement('p');n.id='accNote';n.className='notice';$q('#access .panel').after(n)}
+ n.textContent=cloudAcc?'':accErr==='falta'?'Falta activar el registro compartido en Supabase (ejecutar el SQL de accesos). Por ahora solo ves los accesos de este navegador.':''};
+$q('[data-tab="access"]').addEventListener('click',loadAccess);
+setInterval(()=>{if(document.visibilityState==='visible'&&$q('#access.active'))loadAccess()},15000);
+
+render();
+}catch(e){console.error('mejoras',e)}
+})();
+</script>
 </body></html>
